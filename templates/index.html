@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrapheneOS Pixel Phone Selector</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #1a1a2e;
+      --surface: #16213e;
+      --card:    #0f3460;
+      --accent:  #f7931a;
+      --accent-dk: #d4780d;
+      --text:    #e0e0e0;
+      --muted:   #9090a0;
+      --border:  #2a2a4a;
+      --green:   #4caf50;
+      --red:     #e57373;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 2px solid var(--accent);
+      padding: 1.5rem 1rem;
+      text-align: center;
+    }
+    header h1 { font-size: clamp(1.3rem, 4vw, 1.9rem); color: var(--accent); }
+    header p  { color: var(--muted); margin-top: 0.4rem; font-size: 0.95rem; }
+
+    main {
+      max-width: 740px;
+      margin: 2rem auto;
+      padding: 0 1rem 4rem;
+    }
+
+    /* ─── shared ─── */
+    #form-section    { display: block; }
+    #loading-section { display: none;  }
+    #results-section { display: none;  }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.2rem;
+    }
+
+    /* ─── form ─── */
+    .card legend, .q-label {
+      font-weight: 600;
+      font-size: 1rem;
+      margin-bottom: 0.75rem;
+      display: block;
+    }
+
+    .q-num {
+      display: inline-block;
+      background: var(--accent);
+      color: #1a1a2e;
+      font-weight: 700;
+      font-size: 0.75rem;
+      border-radius: 50%;
+      width: 1.5rem; height: 1.5rem;
+      line-height: 1.5rem;
+      text-align: center;
+      margin-right: 0.5rem;
+    }
+
+    .options { display: flex; flex-direction: column; gap: 0.45rem; }
+
+    .radio-label {
+      display: flex; align-items: center; gap: 0.6rem;
+      cursor: pointer;
+      padding: 0.45rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      transition: background 0.12s;
+      font-size: 0.95rem;
+    }
+    .radio-label:hover { background: var(--card); }
+    .radio-label input[type="radio"] { accent-color: var(--accent); width: 1rem; height: 1rem; flex-shrink: 0; }
+    .radio-label input[type="radio"]:checked + span { color: var(--accent); font-weight: 600; }
+    .card:has(input:checked) { border-color: var(--accent); }
+
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 0.75rem;
+      resize: vertical;
+      min-height: 80px;
+      margin-top: 0.25rem;
+    }
+    textarea:focus { outline: none; border-color: var(--accent); }
+    textarea::placeholder { color: var(--muted); }
+
+    .submit-btn {
+      display: block; width: 100%;
+      background: var(--accent); color: #1a1a2e;
+      border: none; border-radius: 8px;
+      font-size: 1.1rem; font-weight: 700;
+      padding: 1rem; cursor: pointer;
+      margin-top: 0.5rem;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .submit-btn:hover  { background: var(--accent-dk); }
+    .submit-btn:active { transform: scale(0.98); }
+
+    .error-banner {
+      background: #3d0000;
+      border: 1px solid #c00;
+      border-radius: 8px;
+      padding: 0.9rem 1.2rem;
+      margin-top: 1rem;
+      color: #ff8080;
+      display: none;
+    }
+
+    /* ─── loading ─── */
+    #loading-section { text-align: center; padding: 4rem 1rem; }
+    .spinner {
+      width: 52px; height: 52px;
+      border: 5px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin: 0 auto 1.5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading-section p { color: var(--muted); font-size: 1.05rem; }
+
+    /* ─── results ─── */
+    .section-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    /* device card */
+    .device-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.4rem 1.5rem;
+      margin-bottom: 1.2rem;
+      position: relative;
+    }
+    .device-card.top-pick { border-color: var(--accent); }
+
+    .top-badge {
+      position: absolute; top: -1px; right: 1rem;
+      background: var(--accent); color: #1a1a2e;
+      font-size: 0.72rem; font-weight: 700;
+      padding: 0.2rem 0.6rem;
+      border-radius: 0 0 6px 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .device-name {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 0.6rem;
+    }
+
+    .device-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      margin-bottom: 1rem;
+      font-size: 0.88rem;
+    }
+    .meta-item { display: flex; flex-direction: column; }
+    .meta-item .ml { color: var(--muted); font-size: 0.75rem; }
+    .meta-item .mv { color: var(--accent); font-weight: 600; }
+
+    .pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+    @media (max-width: 520px) { .pros-cons { grid-template-columns: 1fr; } }
+
+    .pro-box, .con-box {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+    }
+    .pro-box { border-left: 3px solid var(--green); }
+    .con-box { border-left: 3px solid var(--red); }
+
+    .pros-cons h4 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 0.5rem;
+    }
+    .pro-box h4 { color: var(--green); }
+    .con-box h4 { color: var(--red); }
+
+    .pros-cons ul { list-style: none; }
+    .pros-cons li { font-size: 0.88rem; margin-bottom: 0.3rem; padding-left: 1rem; position: relative; }
+    .pro-box li::before { content: "✓"; color: var(--green); position: absolute; left: 0; }
+    .con-box li::before { content: "✗"; color: var(--red);   position: absolute; left: 0; }
+
+    .buy-links-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+    .buy-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .buy-link {
+      display: inline-block;
+      padding: 0.35rem 0.85rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .buy-link:hover { background: var(--accent); color: #1a1a2e; border-color: var(--accent); }
+
+    /* sources */
+    .sources-card { margin-top: 0.5rem; }
+    .sources-list { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
+    .sources-list li { display: flex; gap: 0.5rem; align-items: flex-start; }
+    .sources-list li::before { content: "↗"; color: var(--muted); flex-shrink: 0; }
+    .sources-list a { color: var(--accent); font-size: 0.87rem; word-break: break-all; }
+    .sources-list a:hover { text-decoration: underline; }
+    .source-snippet { font-size: 0.78rem; color: var(--muted); margin-top: 0.1rem; }
+
+    /* profile grid */
+    .profile-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 0.5rem 1rem;
+    }
+    .pi { display: flex; flex-direction: column; }
+    .pi .pl { color: var(--muted); font-size: 0.76rem; }
+    .pi .pv { color: var(--text);  font-size: 0.9rem; }
+
+    /* restart */
+    .restart-btn {
+      display: block; width: 100%;
+      background: transparent;
+      color: var(--accent);
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      font-size: 1rem; font-weight: 700;
+      padding: 0.85rem; cursor: pointer;
+      margin-top: 1.2rem;
+      transition: background 0.15s, color 0.15s;
+    }
+    .restart-btn:hover { background: var(--accent); color: #1a1a2e; }
+
+    .scraped-note {
+      font-size: 0.8rem;
+      color: var(--green);
+      margin-bottom: 1rem;
+    }
+    .fallback-note {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    .no-results {
+      text-align: center;
+      padding: 2rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>&#9650; GrapheneOS Pixel Phone Selector</h1>
+  <p>Answer 8 quick questions — get a personalised recommendation with live prices and support dates.</p>
+</header>
+
+<main>
+
+  <!-- ── FORM ── -->
+  <section id="form-section">
+    <form id="chooser-form" novalidate>
+
+      <fieldset class="card">
+        <legend><span class="q-num">1</span>What's your budget?</legend>
+        <div class="options">
+          <label class="radio-label"><input type="radio" name="budget" value="Under $200" required /><span>Under $200</span></label>
+          <label class="radio-label"><input type="radio" name="budget" value="$200–$350" /><span>$200–$350</span></label>
+          <label class="radio-label"><input type="radio" name="budget" value="$350–$500" /><span>$350–$500</span></label>
+          <label class="radio-label"><input type="radio" name="budget" value="$500–$700" /><span>$500–$700</span></label>
+          <label class="radio-label"><input type="radio" name="budget" value="$700+" /><span>$700+</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend><span class="q-num">2</span>What's the primary use for this phone?</legend>
+        <div class="options">
+          <label class="radio-label"><input type="radio" name="use_case" value="Daily driver (main phone)" required /><span>Daily driver (main phone)</span></label>
+          <label class="radio-label"><input type="radio" name="use_case" value="Bitcoin-only device" /><span>Bitcoin-only device</span></label>
+          <label class="radio-label"><input type="radio" name="use_case" value="Part-time test / learning device" /><span>Part-time test / learning device</span></label>
+          <label class="radio-label"><input type="radio" name="use_case" value="Travel device" /><span>Travel device</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend><span class="q-num">3</span>How long do you need software updates?</legend>
+        <div class="options">
+          <label class="radio-label"><input type="radio" name="longevity" value="1–2 years" required /><span>1–2 years</span></label>
+          <label class="radio-label"><input type="radio" name="longevity" value="3–4 years" /><span>3–4 years</span></label>
+          <label class="radio-label"><input type="radio" name="longevity" value="5+ years" /><span>5+ years</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend><span class="q-num">4</span>How important is the camera?</legend>
+        <div class="options">
+          <label class="radio-label"><input type="radio" name="camera" value="Not important" required /><span>Not important</span></label>
+          <label class="radio-label"><input type="radio" name="camera" value="Somewhat important" /><span>Somewhat important</span></label>
+          <label class="radio-label"><input type="radio" name="camera" value="Very important" /><span>Very important</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend><span class="q-num">5</span>Screen size preference?</legend>
+        <div class="options">
+          <label class="radio-label"><input type="radio" name="screen_size" value="Compact (small, one-hand friendly)" required /><span>Compact (small, one-hand friendly)</span></label>
+          <label class="radio-label"><input type="radio" name="screen_size" value="Standard" /><span>Standard</span></label>
+          <label class="radio-label"><input type="radio" name="screen_size" value="Large" /><span>Large</span></label>
+          <label class="radio-label"><input type="radio" name="screen_size" value="No preference" /><span>No preference</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend><span class="q-num">6</span>New or used?</legend>
+        <div class="options">
+          <label class="radio-label"><input type="radio" name="condition" value="New only" required /><span>New only</span></label>
+          <label class="radio-label"><input type="radio" name="condition" value="Used is fine" /><span>Used is fine</span></label>
+          <label class="radio-label"><input type="radio" name="condition" value="Best value — either new or used" /><span>Best value — either new or used</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend><span class="q-num">7</span>How comfortable are you with technology?</legend>
+        <div class="options">
+          <label class="radio-label"><input type="radio" name="tech_level" value="Beginner" required /><span>Beginner</span></label>
+          <label class="radio-label"><input type="radio" name="tech_level" value="Intermediate" /><span>Intermediate</span></label>
+          <label class="radio-label"><input type="radio" name="tech_level" value="Advanced" /><span>Advanced</span></label>
+        </div>
+      </fieldset>
+
+      <div class="card">
+        <label class="q-label" for="concerns">
+          <span class="q-num">8</span>Any specific concerns or requirements?
+          <span style="color:var(--muted);font-weight:400">(optional)</span>
+        </label>
+        <textarea id="concerns" name="concerns" placeholder="e.g. I need eSIM, I travel internationally, I already own a Pixel 6…"></textarea>
+      </div>
+
+      <div id="form-error" class="error-banner">Please answer all questions (1–7) before submitting.</div>
+      <button type="submit" class="submit-btn">Find My Phone &#8594;</button>
+    </form>
+  </section>
+
+  <!-- ── LOADING ── -->
+  <section id="loading-section">
+    <div class="spinner"></div>
+    <p>Fetching live GrapheneOS support dates &amp; searching for prices&hellip;</p>
+    <p style="margin-top:0.5rem;font-size:0.82rem;color:var(--muted)">Pulling data from grapheneos.org and the web — usually 5–15 seconds.</p>
+  </section>
+
+  <!-- ── RESULTS ── -->
+  <section id="results-section">
+
+    <div class="card" id="profile-card">
+      <div class="section-label">Your profile</div>
+      <div class="profile-grid" id="profile-grid"></div>
+    </div>
+
+    <div id="live-note"></div>
+
+    <div id="device-cards"></div>
+
+    <div class="card sources-card" id="sources-card" style="display:none">
+      <div class="section-label">Sources &amp; price search results</div>
+      <ul class="sources-list" id="sources-list"></ul>
+    </div>
+
+    <div id="api-error" class="error-banner" style="display:none"></div>
+
+    <button class="restart-btn" id="restart-btn">&#8592; Start Over</button>
+  </section>
+
+</main>
+
+<script>
+  const REQUIRED = ["budget","use_case","longevity","camera","screen_size","condition","tech_level"];
+  const Q_LABELS = {
+    budget: "Budget", use_case: "Primary use", longevity: "Update longevity",
+    camera: "Camera", screen_size: "Screen size", condition: "Condition",
+    tech_level: "Tech level", concerns: "Concerns",
+  };
+  const CAMERA_TIERS = ["","Basic","Good","Great","Excellent","Top-tier"];
+  const SCREEN_LABELS = { compact: "Compact", standard: "Standard", large: "Large" };
+
+  const $ = id => document.getElementById(id);
+  const formEl   = $("chooser-form");
+  const formSec  = $("form-section");
+  const loadSec  = $("loading-section");
+  const resSec   = $("results-section");
+  const formErr  = $("form-error");
+  const apiErr   = $("api-error");
+
+  formEl.addEventListener("submit", async e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(formEl));
+    const missing = REQUIRED.filter(f => !data[f]);
+    if (missing.length) {
+      formErr.style.display = "block";
+      formErr.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    formErr.style.display = "none";
+
+    formSec.style.display = "none";
+    loadSec.style.display = "block";
+
+    try {
+      const resp = await fetch("/recommend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await resp.json();
+
+      loadSec.style.display = "none";
+      resSec.style.display  = "block";
+
+      if (json.error) {
+        apiErr.textContent   = json.error;
+        apiErr.style.display = "block";
+        $("device-cards").innerHTML = "";
+        $("sources-card").style.display = "none";
+        resSec.scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      apiErr.style.display = "none";
+
+      // Profile grid
+      const pg = $("profile-grid");
+      pg.innerHTML = "";
+      for (const f of REQUIRED) {
+        if (!data[f]) continue;
+        const div = document.createElement("div");
+        div.className = "pi";
+        div.innerHTML = `<span class="pl">${Q_LABELS[f]}</span><span class="pv">${data[f]}</span>`;
+        pg.appendChild(div);
+      }
+      if (data.concerns) {
+        const div = document.createElement("div");
+        div.className = "pi"; div.style.gridColumn = "1/-1";
+        div.innerHTML = `<span class="pl">Concerns</span><span class="pv">${data.concerns}</span>`;
+        pg.appendChild(div);
+      }
+
+      // Live data note
+      $("live-note").innerHTML = json.scraped
+        ? `<p class="scraped-note">&#10003; Support dates fetched live from grapheneos.org</p>`
+        : `<p class="fallback-note">&#9432; grapheneos.org unreachable — using cached support dates</p>`;
+
+      // Device cards
+      const dc = $("device-cards");
+      dc.innerHTML = "";
+      if (!json.results || json.results.length === 0) {
+        dc.innerHTML = `<div class="no-results"><p>No matching devices found.</p><p>Try relaxing your budget or longevity requirements.</p></div>`;
+      } else {
+        json.results.forEach((d, i) => {
+          const card = document.createElement("div");
+          card.className = "device-card" + (i === 0 ? " top-pick" : "");
+
+          const buyLinksHtml = Object.entries(d.buy_links)
+            .map(([label, url]) => `<a class="buy-link" href="${url}" target="_blank" rel="noopener">${label}</a>`)
+            .join("");
+
+          const prosHtml = d.pros.map(p => `<li>${p}</li>`).join("");
+          const consHtml = d.cons.length
+            ? d.cons.map(c => `<li>${c}</li>`).join("")
+            : `<li>No major drawbacks for your profile</li>`;
+
+          card.innerHTML = `
+            ${i === 0 ? '<div class="top-badge">&#9733; Top Pick</div>' : ""}
+            <div class="device-name">${d.model}</div>
+            <div class="device-meta">
+              <div class="meta-item"><span class="ml">GrapheneOS support until</span><span class="mv">${d.eol_label}</span></div>
+              <div class="meta-item"><span class="ml">Estimated price</span><span class="mv">${d.price_range}</span></div>
+              <div class="meta-item"><span class="ml">Screen</span><span class="mv">${SCREEN_LABELS[d.screen] || d.screen}</span></div>
+              <div class="meta-item"><span class="ml">Camera</span><span class="mv">${CAMERA_TIERS[d.camera_tier] || d.camera_tier}</span></div>
+              <div class="meta-item"><span class="ml">Available new</span><span class="mv">${d.available_new ? "Yes" : "Used/refurbished only"}</span></div>
+            </div>
+            <div class="pros-cons">
+              <div class="pro-box"><h4>For you</h4><ul>${prosHtml}</ul></div>
+              <div class="con-box"><h4>Watch out</h4><ul>${consHtml}</ul></div>
+            </div>
+            <div class="buy-links-label">Where to buy</div>
+            <div class="buy-links">${buyLinksHtml}</div>
+          `;
+          dc.appendChild(card);
+        });
+      }
+
+      // Sources
+      const sl = $("sources-list");
+      if (json.sources && json.sources.length) {
+        sl.innerHTML = json.sources.map(s => `
+          <li>
+            <div>
+              <a href="${s.url}" target="_blank" rel="noopener">${s.title || s.url}</a>
+              ${s.snippet ? `<div class="source-snippet">${s.snippet}</div>` : ""}
+            </div>
+          </li>`).join("");
+        $("sources-card").style.display = "block";
+      } else {
+        $("sources-card").style.display = "none";
+      }
+
+      resSec.scrollIntoView({ behavior: "smooth" });
+
+    } catch (err) {
+      loadSec.style.display = "none";
+      resSec.style.display  = "block";
+      apiErr.textContent   = "Network error: " + err.message;
+      apiErr.style.display = "block";
+    }
+  });
+
+  $("restart-btn").addEventListener("click", () => {
+    formEl.reset();
+    formErr.style.display = "none";
+    resSec.style.display  = "none";
+    loadSec.style.display = "none";
+    formSec.style.display = "block";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+</script>
+</body>
+</html>
