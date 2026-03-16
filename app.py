@@ -1,11 +1,19 @@
 import re
+import sys
+import os
 import requests
 from datetime import date
 from urllib.parse import quote_plus
 from flask import Flask, request, jsonify, render_template
 from bs4 import BeautifulSoup
 
-app = Flask(__name__)
+# Locate templates whether running normally or as a PyInstaller bundle
+if getattr(sys, "frozen", False):
+    _base = sys._MEIPASS
+else:
+    _base = os.path.dirname(os.path.abspath(__file__))
+
+app = Flask(__name__, template_folder=os.path.join(_base, "templates"))
 
 TODAY = date.today()
 

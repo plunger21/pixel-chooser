@@ -1,0 +1,45 @@
+name: Build Executables
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: PixelChooser-linux
+            binary: dist/PixelChooser
+          - os: windows-latest
+            artifact: PixelChooser-windows
+            binary: dist/PixelChooser.exe
+          - os: macos-latest
+            artifact: PixelChooser-mac
+            binary: dist/PixelChooser
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install flask requests beautifulsoup4 pyinstaller
+
+      - name: Build executable
+        run: pyinstaller pixel_chooser.spec
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.binary }}
+          retention-days: 90
